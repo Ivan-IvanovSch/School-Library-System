@@ -10,10 +10,18 @@
         <div class="book-description">@Model.Description</div>
         <a class="back-link" asp-controller="Books" asp-action="Index">Back to library</a>
     </div>
-    <div class="book-cover detail-cover" style="--cover: @Model.Book.Color">
-        <span class="cover-category">@Model.Book.Category</span>
-        <span class="cover-title">@Model.Book.Title</span>
-        <span class="cover-author">@Model.Book.Author</span>
-    </div>
-    <div><a class="button" asp-controller="Books" asp-action="Edit" asp-route-id="@Model.Book.Id">Edit</a></div>
+    <div class="detail-cover"><partial name="_BookCover" model="Model.Book" /></div>
+    @if (User.IsInRole(LibraryRoles.Librarian))
+    {
+        <div class="entry-management">
+            <a class="button" asp-action="Edit" asp-route-id="@Model.Book.Id">Edit</a>
+            <details>
+                <summary>Delete entry</summary>
+                <p>Delete “@Model.Book.Title” and its cover?</p>
+                <form asp-action="Delete" asp-route-id="@Model.Book.Id" method="post">
+                    <button type="submit">Confirm deletion</button>
+                </form>
+            </details>
+        </div>
+    }
 </article>

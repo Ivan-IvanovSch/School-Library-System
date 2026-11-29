@@ -1,0 +1,14 @@
+@model BookCard
+@inject SchoolLibrary.Repositories.CoverStorage Covers
+@if (Covers.Exists(Model.Id))
+{
+    <img class="book-cover uploaded-cover" src="@Url.Action("Cover", "Books", new { id = Model.Id })" alt="Cover of @Model.Title" />
+}
+else
+{
+    <div class="book-cover" style="--cover: @Model.Color">
+        <span class="cover-category">@Model.Category</span>
+        <span class="cover-title">@Model.Title</span>
+        <span class="cover-author">@Model.Author</span>
+    </div>
+}

@@ -1,0 +1,10 @@
+@model RoleSelection
+<div class="field">
+    <label asp-for="Role">Account role</label>
+    <select asp-for="Role" aria-describedby="role-help">
+        <option value="@LibraryRoles.User">User</option>
+        <option value="@LibraryRoles.Librarian">Librarian</option>
+    </select>
+    <small id="role-help">Users can browse books. Librarians can also create, edit, and delete entries.</small>
+    <span asp-validation-for="Role" class="validation"></span>
+</div>

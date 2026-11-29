@@ -13,6 +13,7 @@ namespace SchoolLibrary
 
             // Add services to the container.
             builder.Services.AddControllersWithViews();
+            builder.Services.AddSingleton<CoverStorage>();
 
             builder.Services.AddDbContext<SchoolLibraryContext>(options => options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
             
@@ -30,6 +31,10 @@ namespace SchoolLibrary
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
             }).AddEntityFrameworkStores<SchoolLibraryContext>().AddDefaultTokenProviders();
 
+            // Isolate this app from other localhost projects and retire pre-role sign-ins.
+            builder.Services.ConfigureApplicationCookie(options =>
+                options.Cookie.Name = "SchoolLibrary.Identity.v2");
+
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.
@@ -41,6 +46,14 @@ namespace SchoolLibrary
             }
 
             app.UseHttpsRedirection();
+            app.Use(async (context, next) =>
+            {
+                context.Response.Headers["Content-Security-Policy"] =
+                    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+                    "img-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+                context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                await next();
+            });
             app.UseStaticFiles();
 
             app.UseRouting();

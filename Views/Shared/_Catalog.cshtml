@@ -3,30 +3,41 @@
 <div class="catalog">
     <aside class="sidebar" aria-label="Book categories">
         <h2>Categories</h2>
-        <a class="@(Model.Category == null ? "selected" : "")" asp-controller="Books" asp-action="Index">Everything</a>
+        <a class="@(Model.Category == null ? "selected" : "")" asp-controller="@(Model.NewEntries ? "Home" : "Books")" asp-action="Index" asp-route-q="@Model.Q" asp-route-sort="@Model.Sort" asp-route-includeUnavailable="@Model.IncludeUnavailable">All categories</a>
         @foreach (var category in Model.Categories)
         {
-            <a class="@(Model.Category == category ? "selected" : "")" asp-controller="Books" asp-action="Index" asp-route-category="@category">@category</a>
+            <a class="@(Model.Category == category ? "selected" : "")" asp-controller="@(Model.NewEntries ? "Home" : "Books")" asp-action="Index" asp-route-q="@Model.Q" asp-route-sort="@Model.Sort" asp-route-includeUnavailable="@Model.IncludeUnavailable" asp-route-category="@category">@category</a>
         }
     </aside>
     <section class="catalog-content">
         <h1>@Model.Heading</h1>
+        <form class="catalog-filters" method="get" asp-controller="@(Model.NewEntries ? "Home" : "Books")" asp-action="Index">
+            <input type="hidden" name="category" value="@Model.Category" />
+            <input type="hidden" name="q" value="@Model.Q" />
+            <label>Sort by
+                <select name="sort">
+                    @if (Model.NewEntries) { <option value="">Newest first</option> }
+                    <option value="title" selected="@(Model.Sort == "title")">Title A–Z</option>
+                    <option value="title-desc" selected="@(Model.Sort == "title-desc")">Title Z–A</option>
+                    <option value="author" selected="@(Model.Sort == "author")">Author A–Z</option>
+                    <option value="author-desc" selected="@(Model.Sort == "author-desc")">Author Z–A</option>
+                </select>
+            </label>
+            <label><input type="checkbox" name="includeUnavailable" value="true" checked="@Model.IncludeUnavailable" /> Include unavailable entries</label>
+            <button type="submit">Apply</button>
+        </form>
         <div class="book-grid">
             @foreach (var book in Model.Books)
             {
                 <article class="book-card">
                     <a class="book-link" asp-controller="Books" asp-action="Details" asp-route-id="@book.Id">
-                    <div class="book-cover" style="--cover: @book.Color">
-                        <span class="cover-category">@book.Category</span>
-                        <span class="cover-title">@book.Title</span>
-                        <span class="cover-author">@book.Author</span>
-                    </div>
+                    <partial name="_BookCover" model="book" />
                     <h2>@book.Title</h2>
                     <p>@book.Author</p>
                     </a>
                 </article>
             }
         </div>
-        @if (!Model.Books.Any()) { <p class="empty">No books in this category yet.</p> }
+        @if (!Model.Books.Any()) { <p class="empty">No books match these filters.</p> }
     </section>
 </div>
