@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.IO;
 using System.Linq;
@@ -13,26 +14,27 @@ using SchoolLibrary.ViewModels;
 
 namespace SchoolLibrary.Controllers;
 
+[Authorize(Roles = LibraryRoles.Readers)]
 public class BooksController : Controller
 {
     private readonly SchoolLibraryContext _context;
-    private readonly IWebHostEnvironment _environment;
+    private readonly CoverStorage _covers;
     private readonly ILogger<BooksController> _logger;
     private const int MaxCoverBytes = 5 * 1024 * 1024;
 
     public BooksController(SchoolLibraryContext context,
-        IWebHostEnvironment environment, ILogger<BooksController> logger)
+        CoverStorage covers, ILogger<BooksController> logger)
     {
         _context = context;
-        _environment = environment;
+        _covers = covers;
         _logger = logger;
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? category)
+    public async Task<IActionResult> Index(string? category, string? q, string? sort, bool includeUnavailable = false)
     {
-        var model = await BookCatalog.LoadAsync(_context, category);
-        return View("~/Views/Home/Index.cshtml", model);
+        var model = await BookCatalog.LoadAsync(_context, category, q, sort, includeUnavailable, newEntries: false);
+        return View(model);
     }
 
     [HttpGet]
@@ -50,12 +52,14 @@ public class BooksController : Controller
         });
     }
 
+    [Authorize(Roles = LibraryRoles.Librarian)]
     [HttpGet]
     public IActionResult Create()
     {
         return View("EntryCreateEdit", new BookEntryViewModel());
     }
 
+    [Authorize(Roles = LibraryRoles.Librarian)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(BookEntryViewModel model)
@@ -78,6 +82,7 @@ public class BooksController : Controller
         return RedirectToAction(nameof(Details), new { id = book.Id });
     }
 
+    [Authorize(Roles = LibraryRoles.Librarian)]
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
     {
@@ -99,6 +104,7 @@ public class BooksController : Controller
         return View("EntryCreateEdit", model);
     }
 
+    [Authorize(Roles = LibraryRoles.Librarian)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(BookEntryViewModel model)
@@ -125,6 +131,20 @@ public class BooksController : Controller
         return RedirectToAction(nameof(Details), new { id = book.Id });
     }
 
+    [Authorize(Roles = LibraryRoles.Librarian)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var deleted = await _context.Books.Where(b => b.Id == id).ExecuteDeleteAsync();
+        if (deleted == 0) return NotFound();
+        try { System.IO.File.Delete(_covers.PathFor(id)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not remove cover for deleted book {BookId}", id);
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
     private static void ApplyEntry(Book book, BookEntryViewModel model)
     {
         book.Title = model.Title.Trim();
@@ -137,17 +157,15 @@ public class BooksController : Controller
 
     // Covers are optional files, not database entities. The generated file name
     // uses the database ID, never the original uploaded file name.
-    private string CoverPath(int id) => Path.Combine(_environment.ContentRootPath,
-        "App_Data", "BookCovers", $"{id}.cover");
 
-    private string? ExistingCoverUrl(int id) => System.IO.File.Exists(CoverPath(id))
+    private string? ExistingCoverUrl(int id) => System.IO.File.Exists(_covers.PathFor(id))
         ? Url.Action(nameof(Cover), "Books", new { id }) : null;
 
     [HttpGet]
     public async Task<IActionResult> Cover(int id)
     {
         if (id <= 0 || !await _context.Books.AnyAsync(b => b.Id == id)) return NotFound();
-        var path = CoverPath(id);
+        var path = _covers.PathFor(id);
         if (!System.IO.File.Exists(path)) return NotFound();
         var bytes = await System.IO.File.ReadAllBytesAsync(path);
         var contentType = CoverContentType(bytes);
@@ -193,7 +211,7 @@ public class BooksController : Controller
 
     private async Task<bool> SaveCoverAsync(int id, byte[] bytes)
     {
-        var path = CoverPath(id);
+        var path = _covers.PathFor(id);
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {

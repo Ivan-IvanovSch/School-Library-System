@@ -10,10 +10,22 @@
     <div class="library-shell">
         <header class="topbar">
             <a class="brand" asp-controller="Home" asp-action="Index">School Library</a>
+            <form class="catalog-search" role="search" asp-controller="Books" asp-action="Index" method="get">
+                <input type="search" name="q" value="@Context.Request.Query["q"]" aria-label="Search by title or author" placeholder="Search by title or author" />
+                @if (Model is CatalogViewModel catalog)
+                {
+                    <input type="hidden" name="includeUnavailable" value="@(catalog.IncludeUnavailable ? "true" : "false")" />
+                    <input type="hidden" name="sort" value="@catalog.Sort" />
+                }
+                <button type="submit">Search</button>
+            </form>
             <nav aria-label="Main navigation">
                 <a asp-controller="Home" asp-action="Index">New entries</a>
                 <a asp-controller="Books" asp-action="Index">Everything</a>
-                <a asp-controller="Books" asp-action="Create">Create</a>
+                @if (User.IsInRole(LibraryRoles.Librarian))
+                {
+                    <a asp-controller="Books" asp-action="Create">Create</a>
+                }
                 <a class="account-link" asp-controller="Account" asp-action="Index" aria-label="Account">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><circle cx="12" cy="8" r="4" fill="var(--taupe)"/><path d="M5 20v-3a7 7 0 0 1 14 0v3" fill="var(--taupe)"/></svg>
                 </a>

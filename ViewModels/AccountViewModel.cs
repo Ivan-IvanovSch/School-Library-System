@@ -1,10 +1,10 @@
 ﻿namespace SchoolLibrary.ViewModels;
 
-public class AccountViewModel
+public class AccountViewModel : RoleSelection
 {
-    public string Name { get; set; } = "Alex Reader";
+    public string Name { get; set; } = "";
 
-    public string Username { get; set; } = "alex.reader";
+    public string Username { get; set; } = "";
 
-    public string Email { get; set; } = "alex@example.com";
+    public string Email { get; set; } = "";
 }

@@ -223,3 +223,16 @@ body{margin:0;background:#f5f5f4;color:var(--ink);font:15px/1.5 "Trebuchet MS",A
 .entry-panel .field label { margin-bottom: 3px; }
 .entry-panel .entry-fields > .field:last-child { margin-bottom: 0; }
 .entry-form > .validation { grid-column: 1 / -1; }
+
+.uploaded-cover { display: block; width: 100%; object-fit: contain; background: var(--sidebar); padding: 0; }
+.catalog-search, .catalog-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.catalog-search input, .catalog-filters select { font: inherit; padding: .45rem .7rem; max-width: 100%; }
+.catalog-filters { margin-bottom: 1.25rem; }
+.catalog-filters button, .catalog-search button { padding: .5rem 1rem; font-size: .9rem; }
+.catalog-search button { background: var(--cream); color: var(--ink); }
+.entry-management details { margin-top: 1rem; }
+.entry-management summary { cursor: pointer; }
+
+.field select[name="Role"] { font: inherit; padding: .4rem .65rem; }
+#role-help { display: block; margin-top: .35rem; }
+.profile-info form + form { margin-top: 1.5rem; }

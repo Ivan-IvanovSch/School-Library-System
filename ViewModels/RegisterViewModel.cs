@@ -2,7 +2,7 @@
 
 namespace SchoolLibrary.ViewModels;
 
-public class RegisterViewModel
+public class RegisterViewModel : RoleSelection
 {
     [Required]
     [StringLength(40, MinimumLength = 3)]

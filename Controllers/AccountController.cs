@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SchoolLibrary.Models;
+using SchoolLibrary.Repositories;
 using SchoolLibrary.ViewModels;
 namespace SchoolLibrary.Controllers;
 
@@ -17,30 +18,74 @@ public class AccountController : Controller
         _signInManager = signInManager;
     }
 
+    [HttpGet]
+    public IActionResult AccessDenied() => StatusCode(403, "This account does not have access to that page.");
+
     public IActionResult AccountWarning()
     {
         return View();
     }
 
-    public IActionResult Index()
+    [Authorize, HttpGet]
+    public async Task<IActionResult> Index()
     {
-        if (User.Identity?.IsAuthenticated != true)
+        var account = await _userManager.GetUserAsync(User);
+        if (account is null) return Challenge();
+        return View(await ProfileAsync(account));
+    }
+
+    private async Task<AccountViewModel> ProfileAsync(Account account)
+    {
+        var name = $"{account.FirstName} {account.LastName}".Trim();
+        return new AccountViewModel
         {
-            return RedirectToAction("AccountWarning", "Account");
+            Username = account.UserName ?? "",
+            Name = name.Length == 0 ? account.UserName ?? "" : name,
+            Email = account.Email ?? "",
+            Role = await _userManager.IsInRoleAsync(account, LibraryRoles.Librarian)
+                ? LibraryRoles.Librarian : LibraryRoles.User
+        };
+    }
+
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangeRole(RoleSelection model, [FromServices] SchoolLibraryContext context)
+    {
+        var account = await _userManager.GetUserAsync(User);
+        if (account is null) return Challenge();
+        if (!ModelState.IsValid) return View("Index", await ProfileAsync(account));
+
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var roles = await _userManager.GetRolesAsync(account);
+        var other = model.Role == LibraryRoles.User ? LibraryRoles.Librarian : LibraryRoles.User;
+        var result = IdentityResult.Success;
+        if (roles.Contains(other))
+            result = await _userManager.RemoveFromRoleAsync(account, other);
+        if (result.Succeeded && !roles.Contains(model.Role))
+            result = await _userManager.AddToRoleAsync(account, model.Role);
+
+        if (!result.Succeeded)
+        {
+            await transaction.RollbackAsync();
+            foreach (var error in result.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+            return View("Index", await ProfileAsync(account));
         }
 
-        return View();
+        await transaction.CommitAsync();
+        await _signInManager.RefreshSignInAsync(account);
+        TempData["RoleMessage"] = $"Your role is now {model.Role}.";
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpGet]
     public IActionResult Register()
     {
-        return View();
+        return View(new RegisterViewModel());
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(RegisterViewModel model)
+    public async Task<IActionResult> Register(RegisterViewModel model, [FromServices] SchoolLibrary.Repositories.SchoolLibraryContext context)
     {
         if (!ModelState.IsValid)
             return View(model);
@@ -51,10 +96,16 @@ public class AccountController : Controller
             Email = model.Email
         };
 
+        await using var transaction = await context.Database.BeginTransactionAsync();
         var result = await _userManager.CreateAsync(user, model.Password);
 
         if (result.Succeeded)
         {
+            result = await _userManager.AddToRoleAsync(user, model.Role);
+        }
+        if (result.Succeeded)
+        {
+            await transaction.CommitAsync();
             await _signInManager.SignInAsync(user, isPersistent: false);
 
             return RedirectToAction("Index", "Home");
@@ -116,6 +167,7 @@ public class AccountController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize]
     public async Task<IActionResult> Logout()
     {
         await _signInManager.SignOutAsync();
